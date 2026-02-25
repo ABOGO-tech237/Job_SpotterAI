@@ -1,0 +1,8 @@
+Django
+djangorestframework
+requests
+pandas
+python-decouple
+Pillow
+django-cors-headers
+openrouteservice
