@@ -123,5 +123,6 @@ STATIC_URL = "static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 
-ORS_API_KEY = "c5f71b1a56b67a3e90307919af18e34aHH82lFNDFlk"
+ORS_API_KEY = "eyJvcmciOiI1YjNjZTM1OTc4NTExMTAwMDFjZjYyNDgiLCJpZCI6IjU1OGEwZDEwYjllOTQ0MzU4ZDk3ZGUwM2ZiZmQzNzI2IiwiaCI6Im11cm11cjY0In0="
 ORS_BASE_URL = 'https://api.openrouteservice.org'
+GRAPHHOPPER_API_KEY = "e3f59ff8-91ce-4aea-8a7f-c304b75b44b0"

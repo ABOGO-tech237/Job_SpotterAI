@@ -1,130 +1,375 @@
 <!DOCTYPE html>
-<html>
+<html lang="fr">
 <head>
-    <title>Route Planner</title>
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
-    <style>
-        body { font-family: Arial; margin: 20px; }
-        #map { height: 400px; margin: 20px 0; }
-        .form-group { margin: 10px 0; }
-        input[type=text] { width: 300px; padding: 5px; }
-        button { padding: 10px 20px; background: #007bff; color: white; border: none; cursor: pointer; }
-        .results { margin-top: 20px; }
-        .stops { border-collapse: collapse; width: 100%; }
-        .stops th, .stops td { border: 1px solid #ddd; padding: 8px; text-align: left; }
-        .stops th { background: #007bff; color: white; }
-    </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Route Planner • Job Spotter</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <style>
+    :root {
+      --primary: #0d6efd;
+      --bg: #0f172a;
+      --panel: #111827;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --success: #22c55e;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --border: #1f2937;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    }
+    header {
+      padding: 16px 20px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    header h1 { font-size: 18px; margin: 0; font-weight: 600; }
+    .container { display: grid; grid-template-columns: 360px 1fr; min-height: calc(100vh - 60px); }
+    .sidebar { padding: 16px; border-right: 1px solid var(--border); background: var(--panel); }
+    .content { position: relative; }
+
+    #map { position: absolute; inset: 0; }
+
+    .group { margin-bottom: 14px; }
+    .label { font-size: 12px; color: var(--muted); margin-bottom: 6px; display: flex; justify-content: space-between; }
+    .row { display: flex; gap: 8px; }
+    .input { flex: 1; padding: 10px 12px; border: 1px solid var(--border); background: #0b1220; color: var(--text); border-radius: 8px; }
+    .btn { padding: 10px 12px; border: 1px solid var(--border); background: #0b1220; color: var(--text); border-radius: 8px; cursor: pointer; }
+    .btn:hover { background: #0e1525; }
+    .btn-primary { background: var(--primary); border-color: var(--primary); }
+    .btn-primary:hover { filter: brightness(1.05); }
+    .btn-danger { background: #b91c1c; border-color: #991b1b; }
+    .btn-ghost { background: transparent; border-color: var(--border); }
+
+    .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .actions { display: flex; gap: 8px; margin-top: 8px; }
+
+    .panel { margin-top: 12px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+    .panel h3 { margin: 0; padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 14px; background: #0b1220; }
+    .panel .body { padding: 10px 12px; }
+
+    .kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .kpi { background: #0b1220; border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+    .kpi .k { color: var(--muted); font-size: 12px; }
+    .kpi .v { font-size: 18px; font-weight: 600; margin-top: 4px; }
+
+    .stops { width: 100%; border-collapse: collapse; }
+    .stops th, .stops td { border-bottom: 1px solid var(--border); padding: 8px; font-size: 13px; }
+    .stops th { text-align: left; color: var(--muted); font-weight: 500; background: #0b1220; position: sticky; top: 0; }
+    .stops tr:hover { background: #0e1525; cursor: pointer; }
+
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 9999px; font-size: 11px; }
+    .badge-ok { background: rgba(34,197,94,.15); color: var(--success); border: 1px solid rgba(34,197,94,.25); }
+    .badge-warn { background: rgba(245,158,11,.15); color: var(--warning); border: 1px solid rgba(245,158,11,.25); }
+
+    .alert { border: 1px solid #7f1d1d; background: #450a0a; color: #fecaca; padding: 10px 12px; border-radius: 8px; display: none; }
+    .muted { color: var(--muted); font-size: 12px; }
+
+    .loader { display: none; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+    .spinner { width: 14px; height: 14px; border: 2px solid #334155; border-top-color: var(--text); border-radius: 50%; animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @media (max-width: 960px) {
+      .container { grid-template-columns: 1fr; }
+      .sidebar { border-right: none; border-bottom: 1px solid var(--border); }
+      #map { position: relative; height: 60vh; }
+    }
+  </style>
 </head>
 <body>
-    <h1>Planificateur d'itinéraire</h1>
+  <header>
+    <h1>Planificateur d'itinéraire • Job Spotter</h1>
+    <div class="muted">One routing call per request • Fast demo mode</div>
+  </header>
 
-    <form id="routeForm">
-        <div class="form-group">
-            <label>Départ:</label>
-            <input type="text" id="start" placeholder="Ex: New York, NY" required>
+  <div class="container">
+    <aside class="sidebar">
+      <div id="alert" class="alert"></div>
+
+      <div class="group">
+        <div class="label">
+          <span>Départ</span>
+          <button id="geoStart" class="btn btn-ghost" type="button"> Ma position</button>
         </div>
-        <div class="form-group">
-            <label>Arrivée:</label>
-            <input type="text" id="end" placeholder="Ex: Los Angeles, CA" required>
+        <div class="row">
+          <input id="start" class="input" placeholder="Ex: 40.68295,-73.9708 ou New York, NY" />
+          <button id="swap" class="btn" title="Inverser" type="button">⇅</button>
         </div>
-        <button type="submit">Calculer</button>
-    </form>
+      </div>
 
-    <div id="map"></div>
+      <div class="group">
+        <div class="label">
+          <span>Arrivée</span>
+          <button id="geoEnd" class="btn btn-ghost" type="button"> Utiliser ma position</button>
+        </div>
+        <input id="end" class="input" placeholder="Ex: 47.001265,-109.645406 ou Los Angeles, CA" />
+      </div>
 
-    <div id="results" style="display:none;">
-        <h2>Résultats</h2>
-        <p>Distance: <span id="distance"></span></p>
-        <p>Carburant: <span id="fuel"></span></p>
-        <p>Coût estimé: $<span id="cost"></span></p>
+      <div class="group">
+        <div class="label"><span>Interaction carte</span><span class="muted">Cliquez sur la carte</span></div>
+        <div class="row">
+          <button id="setStartMode" class="btn" type="button">Définir départ</button>
+          <button id="setEndMode" class="btn" type="button">Définir arrivée</button>
+        </div>
+      </div>
 
+      <div class="group">
+        <div class="row">
+          <button id="run" class="btn btn-primary" type="button">Calculer l'itinéraire</button>
+          <button id="clear" class="btn btn-danger" type="button">Effacer</button>
+        </div>
+        <div class="loader" id="loader"><div class="spinner"></div><span id="loadText">Calcul en cours…</span></div>
+      </div>
+
+      <div class="panel">
+        <h3>Résumé</h3>
+        <div class="body">
+          <div class="kpis">
+            <div class="kpi"><div class="k">Distance</div><div id="kDistance" class="v">–</div></div>
+            <div class="kpi"><div class="k">Carburant (L)</div><div id="kFuel" class="v">–</div></div>
+            <div class="kpi"><div class="k">Coût estimé</div><div id="kCost" class="v">–</div></div>
+            <div class="kpi"><div class="k">Arrêts</div><div id="kStops" class="v">–</div></div>
+          </div>
+          <div class="muted" style="margin-top:8px;">Temps de réponse API: <span id="kTime">–</span></div>
+        </div>
+      </div>
+
+      <div class="panel" style="max-height: 40vh; overflow: auto;">
         <h3>Stations recommandées</h3>
-        <table class="stops" id="stopsTable">
+        <div class="body">
+          <table class="stops" id="stopsTable">
             <thead>
-                <tr>
-                    <th>Station</th>
-                    <th>Ville</th>
-                    <th>Prix ($/L)</th>
-                    <th>Distance (km)</th>
-                </tr>
+              <tr>
+                <th>Station</th>
+                <th>Ville</th>
+                <th>Prix ($/L)</th>
+                <th>Distance (km)</th>
+              </tr>
             </thead>
-            <tbody id="stopsBody"></tbody>
-        </table>
-    </div>
+            <tbody id="stopsBody"><tr><td colspan="4" class="muted">Aucune donnée</td></tr></tbody>
+          </table>
+        </div>
+      </div>
 
-    <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
-    <script>
-        // Initialisation carte
-        var map = L.map('map').setView([39.8, -98.5], 4);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+      <div class="muted" style="margin-top:8px;">
+        Astuce: utilisez des coordonnées lat,lon pour éviter le géocodage et accélérer la réponse.
+      </div>
+    </aside>
 
-        var routeLayer, markers = [];
+    <main class="content">
+      <div id="map"></div>
+    </main>
+  </div>
 
-        document.getElementById('routeForm').onsubmit = async function(e) {
-            e.preventDefault();
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // Map init
+    const map = L.map('map').setView([39.8, -98.5], 4);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18,
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
 
-            var response = await fetch('/api/route/', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({
-                    start: document.getElementById('start').value,
-                    end: document.getElementById('end').value
-                })
-            });
+    let routeLayer = null;
+    let markers = [];
+    let setMode = null; // 'start' | 'end' | null
 
-            var data = await response.json();
-            if (!response.ok) {
-                alert('Erreur: ' + (data.message || 'Inconnue'));
-                return;
-            }
+    // Elements
+    const el = id => document.getElementById(id);
+    const startEl = el('start');
+    const endEl = el('end');
+    const runBtn = el('run');
+    const clearBtn = el('clear');
+    const swapBtn = el('swap');
+    const alertBox = el('alert');
+    const loader = el('loader');
+    const loadText = el('loadText');
 
-            // Afficher résultats
-            document.getElementById('results').style.display = 'block';
-            document.getElementById('distance').innerText =
-                data.route.distance_km.toFixed(1) + ' km (' +
-                data.route.distance_miles.toFixed(1) + ' miles)';
-            document.getElementById('fuel').innerText =
-                data.estimated.liters_needed.toFixed(1) + ' L';
-            document.getElementById('cost').innerText =
-                data.estimated.estimated_cost_usd.toFixed(2);
+    const kDistance = el('kDistance');
+    const kFuel = el('kFuel');
+    const kCost = el('kCost');
+    const kStops = el('kStops');
+    const kTime = el('kTime');
 
-            // Afficher stations
-            var tbody = document.getElementById('stopsBody');
-            tbody.innerHTML = '';
-            if (data.stops.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="4">Aucun arrêt nécessaire</td></tr>';
-            } else {
-                data.stops.forEach(s => {
-                    tbody.innerHTML += '<tr>' +
-                        '<td>' + s.name + '</td>' +
-                        '<td>' + s.city + ', ' + s.state + '</td>' +
-                        '<td>$' + s.price.toFixed(3) + '</td>' +
-                        '<td>' + Math.round(s.distance_along_route_km) + '</td>' +
-                        '</tr>';
-                });
-            }
+    const stopsBody = el('stopsBody');
 
-            // Mettre à jour carte
-            if (routeLayer) map.removeLayer(routeLayer);
-            markers.forEach(m => map.removeLayer(m));
+    // Local storage
+    (function restoreInputs(){
+      const s = localStorage.getItem('route_start');
+      const e = localStorage.getItem('route_end');
+      if (s) startEl.value = s;
+      if (e) endEl.value = e;
+    })();
 
-            routeLayer = L.geoJSON(data.route.geometry, {color: 'blue'}).addTo(map);
+    function persistInputs(){
+      localStorage.setItem('route_start', startEl.value.trim());
+      localStorage.setItem('route_end', endEl.value.trim());
+    }
 
-            // Marqueurs départ/arrivée
-            var startCoord = data.route.geometry.coordinates[0];
-            var endCoord = data.route.geometry.coordinates.slice(-1)[0];
-            markers.push(L.marker([startCoord[1], startCoord[0]]).bindPopup('Départ').addTo(map));
-            markers.push(L.marker([endCoord[1], endCoord[0]]).bindPopup('Arrivée').addTo(map));
+    function showAlert(msg){
+      alertBox.textContent = msg;
+      alertBox.style.display = 'block';
+    }
+    function hideAlert(){ alertBox.style.display = 'none'; }
 
-            // Marqueurs stations
-            data.stops.forEach(s => {
-                markers.push(L.marker([s.latitude, s.longitude])
-                    .bindPopup(s.name + '<br>$' + s.price.toFixed(3) + '/L')
-                    .addTo(map));
-            });
+    function setLoading(on, text){
+      loader.style.display = on ? 'flex' : 'none';
+      if (text) loadText.textContent = text;
+      runBtn.disabled = on; swapBtn.disabled = on; clearBtn.disabled = on;
+    }
 
-            map.fitBounds(routeLayer.getBounds());
-        };
-    </script>
+    function resetUI(){
+      hideAlert();
+      kDistance.textContent = '–';
+      kFuel.textContent = '–';
+      kCost.textContent = '–';
+      kStops.textContent = '–';
+      kTime.textContent = '–';
+      stopsBody.innerHTML = '<tr><td colspan="4" class="muted">Aucune donnée</td></tr>';
+      if (routeLayer) { map.removeLayer(routeLayer); routeLayer = null; }
+      markers.forEach(m => map.removeLayer(m));
+      markers = [];
+    }
+
+    // Helpers
+    function toLatLng(coord){ return [coord[1], coord[0]]; } // [lon,lat] -> [lat,lon]
+
+    function addMarker(lat, lon, label){
+      const m = L.marker([lat, lon]).addTo(map).bindPopup(label || '');
+      markers.push(m);
+      return m;
+    }
+
+    function fitToLayer(){ if (routeLayer) map.fitBounds(routeLayer.getBounds(), { padding: [20,20] }); }
+
+    // Map click set modes
+    el('setStartMode').onclick = () => { setMode = 'start'; showAlert('Cliquez sur la carte pour définir le départ'); };
+    el('setEndMode').onclick   = () => { setMode = 'end'; showAlert('Cliquez sur la carte pour définir l\'arrivée'); };
+
+    map.on('click', (e) => {
+      if (!setMode) return;
+      const lat = e.latlng.lat.toFixed(6);
+      const lon = e.latlng.lng.toFixed(6);
+      if (setMode === 'start') startEl.value = `${lat},${lon}`;
+      if (setMode === 'end') endEl.value = `${lat},${lon}`;
+      setMode = null; hideAlert();
+    });
+
+    // Geolocation helpers
+    function useMyLocation(target){
+      if (!navigator.geolocation) { showAlert('La géolocalisation n\'est pas supportée par votre navigateur.'); return; }
+      setLoading(true, 'Récupération de votre position…');
+      navigator.geolocation.getCurrentPosition((pos)=>{
+        const { latitude, longitude } = pos.coords;
+        if (target === 'start') startEl.value = `${latitude.toFixed(6)},${longitude.toFixed(6)}`;
+        if (target === 'end') endEl.value = `${latitude.toFixed(6)},${longitude.toFixed(6)}`;
+        setLoading(false);
+        addMarker(latitude, longitude, target==='start' ? 'Départ' : 'Arrivée');
+        map.flyTo([latitude, longitude], 10);
+      }, (err)=>{
+        setLoading(false);
+        showAlert('Échec géolocalisation: ' + (err && err.message ? err.message : 'inconnu'));
+      }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 });
+    }
+
+    el('geoStart').onclick = () => useMyLocation('start');
+    el('geoEnd').onclick = () => useMyLocation('end');
+
+    // Swap and clear
+    swapBtn.onclick = () => { const t = startEl.value; startEl.value = endEl.value; endEl.value = t; };
+    clearBtn.onclick = () => { startEl.value=''; endEl.value=''; persistInputs(); resetUI(); };
+
+    // Main run
+    async function run(){
+      hideAlert(); resetUI(); setLoading(true, 'Calcul de l\'itinéraire…');
+      const start = startEl.value.trim();
+      const end = endEl.value.trim();
+      if (!start || !end) { setLoading(false); showAlert('Veuillez saisir un départ et une arrivée.'); return; }
+      persistInputs();
+
+      const t0 = performance.now();
+      let resp, data;
+      try {
+        resp = await fetch('/api/route/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ start, end })
+        });
+        data = await resp.json();
+      } catch (e) {
+        setLoading(false);
+        showAlert('Erreur réseau: ' + e.message);
+        return;
+      }
+      const t1 = performance.now();
+      kTime.textContent = (t1 - t0).toFixed(0) + ' ms';
+
+      if (!resp.ok) {
+        let msg = data && data.message ? data.message : 'Erreur inconnue';
+        if (data && data.error) msg = `${data.error}: ${msg}`;
+        if (data && data.debug) msg += ' | debug=' + JSON.stringify(data.debug);
+        setLoading(false);
+        showAlert(msg);
+        return;
+      }
+
+      try {
+        // KPIs
+        kDistance.textContent = `${data.route.distance_km.toFixed(1)} km (${data.route.distance_miles.toFixed(1)} mi)`;
+        kFuel.textContent = `${data.estimated.liters_needed.toFixed(1)}`;
+        kCost.textContent = `$${data.estimated.estimated_cost_usd.toFixed(2)}`;
+        kStops.textContent = `${(data.stops||[]).length}`;
+
+        // Route layer
+        routeLayer = L.geoJSON(data.route.geometry, { color: '#38bdf8', weight: 4 }).addTo(map);
+
+        // Start/End markers
+        const startCoord = data.route.geometry.coordinates[0];
+        const endCoord = data.route.geometry.coordinates[data.route.geometry.coordinates.length-1];
+        addMarker(startCoord[1], startCoord[0], 'Départ');
+        addMarker(endCoord[1], endCoord[0], 'Arrivée');
+
+        // Stops table + markers
+        stopsBody.innerHTML = '';
+        const stops = data.stops || [];
+        if (stops.length === 0) {
+          stopsBody.innerHTML = '<tr><td colspan="4" class="muted">Aucun arrêt nécessaire</td></tr>';
+        } else {
+          stops.forEach((s, idx) => {
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+              <td>${s.name}</td>
+              <td>${s.city}, ${s.state}</td>
+              <td>$${Number(s.price).toFixed(3)}</td>
+              <td>${Math.round(s.distance_along_route_km)}</td>
+            `;
+            tr.onclick = () => {
+              map.flyTo([s.latitude, s.longitude], 12);
+            };
+            stopsBody.appendChild(tr);
+            addMarker(s.latitude, s.longitude, `${s.name}<br/>$${Number(s.price).toFixed(3)}/L`);
+          });
+        }
+
+        fitToLayer();
+      } catch (e) {
+        console.error(e);
+        showAlert('Erreur lors de l\'affichage de la réponse: ' + e.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    runBtn.onclick = run;
+
+    // Quick demo presets if empty
+    if (!startEl.value && !endEl.value) {
+      startEl.value = '40.68295,-73.9708';
+      endEl.value = '47.001265,-109.645406';
+    }
+  </script>
 </body>
 </html>
